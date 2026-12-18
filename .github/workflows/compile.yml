@@ -162,6 +162,8 @@ jobs:
         with:
           name: checker-linux-x64
           path: tools/checker/dist/linux-x64
+      - name: Restore native executable permissions
+        run: chmod +x tools/checker/dist/linux-x64/momi-gml-check tools/checker/dist/linux-x64/momi-gml-probe
       - run: dotnet restore
       - run: dotnet build
       - run: dotnet test
@@ -201,6 +203,8 @@ jobs:
         with:
           name: checker-osx-x64
           path: tools/checker/dist/osx-x64
+      - name: Restore native executable permissions
+        run: chmod +x tools/checker/dist/osx-x64/momi-gml-check tools/checker/dist/osx-x64/momi-gml-probe
       - run: dotnet restore
       - run: dotnet build
       - run: dotnet test
@@ -214,9 +218,9 @@ jobs:
           path: Release/*
           if-no-files-found: error
 
-  publish-windows-and-linux:
+  publish-windows:
     if: github.event_name == 'release' || inputs.publish_assets == true
-    needs: [compile-windows, compile-linux]
+    needs: compile-windows
     runs-on: ubuntu-latest
     concurrency:
       group: release-assets-${{ github.repository }}-${{ github.event.release.tag_name || inputs.tag }}
@@ -224,9 +228,41 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: release-*-{win,linux}-*
+          pattern: release-*-win-*
           path: release-artifacts
-      - name: Upload Windows and Linux assets without replacement
+      - name: Upload Windows assets without replacement
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir Release
+          mapfile -t assets < <(find release-artifacts -type f -printf '%p\n' | sort)
+          test "${#assets[@]}" -gt 0
+          mapfile -t duplicate_names < <(printf '%s\n' "${assets[@]##*/}" | sort | uniq -d)
+          test "${#duplicate_names[@]}" -eq 0
+          mapfile -t existing < <(gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')
+          for asset in "${assets[@]}"; do
+            name=${asset##*/}
+            ! printf '%s\n' "${existing[@]}" | grep -Fxq "$name" || { echo "::error::Refusing to replace $name"; exit 1; }
+            cp "$asset" "Release/$name"
+          done
+          gh release upload "$RELEASE_TAG" Release/* --repo "${{ github.repository }}"
+
+  publish-linux:
+    if: github.event_name == 'release' || inputs.publish_assets == true
+    needs: compile-linux
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.repository }}-${{ github.event.release.tag_name || inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*-linux-*
+          path: release-artifacts
+      - name: Upload Linux assets without replacement
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

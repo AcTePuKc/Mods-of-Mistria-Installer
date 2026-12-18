@@ -117,7 +117,12 @@ jobs:
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Compile the ${{ matrix.platform }} package
         run: dotnet publish ModsOfMistriaGUI -c Release -r ${{ matrix.rid }} -p:AimDistribution=Nexus -p:PublishSingleFile=true -p:SelfContained=true -p:PublishReadyToRun=true -p:IncludeAllContentForSelfExtract=true -o Release/${{ matrix.artifact }}
-      - name: Zip the ${{ matrix.platform }} package
+      - name: Zip the Windows package
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: Compress-Archive -Path 'Release/${{ matrix.artifact }}/*' -DestinationPath 'Release/AIM-${{ steps.version.outputs.value }}-${{ matrix.artifact }}.zip' -CompressionLevel Optimal
+      - name: Zip the non-Windows package
+        if: matrix.platform != 'windows'
         shell: bash
         run: (cd Release/${{ matrix.artifact }} && zip -r "../AIM-${{ steps.version.outputs.value }}-${{ matrix.artifact }}.zip" .)
       - name: Store the package as a workflow artifact
