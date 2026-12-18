@@ -8,7 +8,7 @@ namespace ModsOfMistriaInstallerLibTests.Installer;
 public class FontInstallerTest
 {
     [Test]
-    public void CopiesTtfFromFontsFolderIntoAssets()
+    public void CopiesTtfFromFontsFolderIntoFlatArchive()
     {
         var mod = new MockMod(new Dictionary<string, object>
         {
@@ -22,11 +22,15 @@ public class FontInstallerTest
         new FontInstaller(modifier).Install(mod, (message, _) => reports.Add(message));
 
         Assert.That(reports, Is.Not.Empty);
-        Assert.That(modifier.Exists("assets/fonts/fnt_mistria_birdseed_bul.ttf"), Is.True);
+        Assert.That(modifier.Exists("fonts/fnt_mistria_birdseed_bul.ttf"), Is.True);
 
         Assert.That(
-            modifier.GetFile("assets/fonts/fnt_mistria_birdseed_bul.ttf"),
+            modifier.GetFile("fonts/fnt_mistria_birdseed_bul.ttf"),
             Is.EqualTo("font-test-payload"));
+        Assert.That(
+            modifier.HasBinaryFile("assets/fonts/fnt_mistria_birdseed_bul.ttf"),
+            Is.False,
+            "1.0.9 archives are flat; fonts must not be written below the legacy assets/ wrapper");
     }
 
     [Test]
@@ -41,7 +45,7 @@ public class FontInstallerTest
         new FontInstaller(modifier).Install(mod, (_, _) => { });
 
         Assert.That(
-            modifier.Exists("assets/images/not-a-font.ttf"),
+            modifier.Exists("images/not-a-font.ttf"),
             Is.False);
     }
 }
