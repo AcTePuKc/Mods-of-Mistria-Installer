@@ -25,15 +25,15 @@ internal class SeamProblemException(SeamProblem problem) : Exception(problem.Mes
 // marker collision across the whole catalog is reported in one error.
 public static class SeamStager
 {
-    public const string HookCatalogRel = "assets/gml/scripts/mmapi/mmapi_hook_catalog.gml";
+    public const string HookCatalogRel = "gml/scripts/mmapi/mmapi_hook_catalog.gml";
 
-    public const string InstallStampRel = "assets/gml/scripts/mmapi/mmapi_install_stamp.gml";
+    public const string InstallStampRel = "gml/scripts/mmapi/mmapi_install_stamp.gml";
 
     // The framework's destination prefix. The trailing slash is load-bearing:
     // the delivery, the gate's shared set, the export scan and the call-rewrite
     // exclusion all match it, and a mod whose namespace merely starts with
     // mmapi is not the framework.
-    public const string MmapiTreePrefix = "assets/gml/scripts/mmapi/";
+    public const string MmapiTreePrefix = "gml/scripts/mmapi/";
 
     private static readonly Regex WhitespaceRuns = new(@"\s+");
 

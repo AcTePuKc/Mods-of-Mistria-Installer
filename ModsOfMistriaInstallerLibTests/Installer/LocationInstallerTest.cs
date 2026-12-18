@@ -18,12 +18,12 @@ public class LocationInstallerTest
         });
         var files = new MockFileModifier(new Dictionary<string, string>
         {
-            ["assets/fiddle/locations.toml"] = "[vanilla_room]\nname = \"Vanilla Room\"\n"
+            ["fiddle/locations.toml"] = "[vanilla_room]\nname = \"Vanilla Room\"\n"
         });
 
-        new LocationInstaller("unused", files).Install([mod], (_, _) => { });
+        new LocationInstaller(files).Install([mod], (_, _) => { });
 
-        Assert.That(files.GetFile("assets/fiddle/locations.toml"), Does.Contain("new_room"));
-        Assert.That(files.GetFile("assets/tiled/rooms/rm_new_room.tmx"), Does.Contain("value=\"0\""));
+        Assert.That(files.GetFile("fiddle/locations.toml"), Does.Contain("new_room"));
+        Assert.That(files.GetFile("tiled/rooms/rm_new_room.tmx"), Does.Contain("value=\"0\""));
     }
 }

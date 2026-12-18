@@ -49,7 +49,7 @@ public class LocationDiagnosticsTest
         Directory.CreateDirectory(_root);
         File.WriteAllText(Path.Combine(_root, "Maybe.toml"), "");
         using (var archive = ZipFile.Open(Path.Combine(_root, "assets.zip"), ZipArchiveMode.Create))
-        using (var stream = archive.CreateEntry("assets/Maybe.txt").Open())
+        using (var stream = archive.CreateEntry("gml/objects/Game.gml").Open())
             stream.Write(Encoding.UTF8.GetBytes("fixture"));
         var mods = Path.Combine(_root, "mods");
         Directory.CreateDirectory(mods);

@@ -54,6 +54,7 @@ public class AssetsStore(string fomLocation)
     {
         RecoverPendingStateCommit();
         var backupHash = EnsureReadableBackup();
+        var backupUsesLegacyLayout = backupHash is not null && UsesLegacyArchiveLayout(BackupPath);
         var state = ReadState();
         var liveState = ReadLiveState();
 
@@ -88,7 +89,7 @@ public class AssetsStore(string fomLocation)
             // changed game executable is strong evidence of a game update.
             // Adopt it as the new pristine source without trusting arbitrary
             // external edits to assets.zip.
-            if (liveState == LiveState.Unmarked && IsGameUpdate(state))
+            if (liveState == LiveState.Unmarked && (backupUsesLegacyLayout || IsGameUpdate(state)))
             {
                 AdoptVanillaUpdate(liveHash);
                 return;
@@ -244,6 +245,7 @@ public class AssetsStore(string fomLocation)
     {
         RecoverPendingStateCommit();
         var backupHash = EnsureReadableBackup();
+        var backupUsesLegacyLayout = backupHash is not null && UsesLegacyArchiveLayout(BackupPath);
         var state = ReadState();
         var liveState = ReadLiveState();
 
@@ -256,7 +258,7 @@ public class AssetsStore(string fomLocation)
         {
             var currentLiveHash = Sha256File(LivePath);
             if (currentLiveHash != state.GeneratedLiveSha256 &&
-                currentLiveHash != state.PristineSha256 && IsGameUpdate(state))
+                currentLiveHash != state.PristineSha256 && (backupUsesLegacyLayout || IsGameUpdate(state)))
             {
                 AdoptVanillaUpdate(currentLiveHash);
                 backupHash = currentLiveHash;
@@ -470,8 +472,26 @@ public class AssetsStore(string fomLocation)
     private string? EnsureReadableBackup()
     {
         if (!File.Exists(BackupPath)) return null;
-        ValidateArchive(BackupPath);
+        try
+        {
+            ValidateArchive(BackupPath);
+        }
+        catch (InvalidDataException)
+        {
+            // A pre-1.0.9 backup is valid data, but cannot be rebuilt with
+            // the flat archive layout. Keep it readable only long enough for
+            // EnsureBackup/Uninstall to replace it with Steam's current,
+            // unmarked archive after a game update.
+            ValidateArchive(BackupPath, "assets/gml/objects/Game.gml");
+        }
         return Sha256File(BackupPath);
+    }
+
+    private static bool UsesLegacyArchiveLayout(string path)
+    {
+        using var archive = ZipFile.OpenRead(path);
+        return archive.Entries.Any(entry => entry.FullName.Replace('\\', '/')
+            .Equals("assets/gml/objects/Game.gml", StringComparison.OrdinalIgnoreCase));
     }
 
     private LiveState ReadLiveState()
@@ -554,7 +574,7 @@ public class AssetsStore(string fomLocation)
         return TomlSerializer.Serialize(root);
     }
 
-    private static void ValidateArchive(string path)
+    private static void ValidateArchive(string path, string expectedGameEntry = "gml/objects/Game.gml")
     {
         using var archive = ZipFile.OpenRead(path);
         // Current Fields of Mistria assets archives contain about 122k entries.
@@ -565,7 +585,7 @@ public class AssetsStore(string fomLocation)
         if (archive.Entries.Count > maxEntries)
             throw new InvalidDataException("Archive contains too many entries.");
         var normalized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var hasAssets = false;
+        var hasExpectedGameEntry = false;
         long totalBytes = 0;
         foreach (var entry in archive.Entries)
         {
@@ -576,7 +596,7 @@ public class AssetsStore(string fomLocation)
                 throw new InvalidDataException($"Archive contains a duplicate or invalid normalized path: {entry.FullName}");
             if (entry.Length > maxEntryBytes || (totalBytes += entry.Length) > maxTotalBytes)
                 throw new InvalidDataException("Archive exceeds the supported size limits.");
-            if (name.StartsWith("assets/", StringComparison.OrdinalIgnoreCase)) hasAssets = true;
+            if (name.Equals(expectedGameEntry, StringComparison.OrdinalIgnoreCase)) hasExpectedGameEntry = true;
 
             using var input = entry.Open();
             input.CopyTo(Stream.Null); // verifies the entry CRC while reading
@@ -595,7 +615,7 @@ public class AssetsStore(string fomLocation)
                 }
             }
         }
-        if (!hasAssets) throw new InvalidDataException("Archive contains no assets/ game entries");
+        if (!hasExpectedGameEntry) throw new InvalidDataException("Archive contains no expected game entries");
     }
 
     private static void CopyVerified(string source, string destination)
@@ -821,7 +841,14 @@ public class AssetsStore(string fomLocation)
         var temp = previous + ".tmp";
         SafeDelete(temp);
         File.Copy(BackupPath, temp, false);
-        ValidateArchive(temp);
+        try
+        {
+            ValidateArchive(temp);
+        }
+        catch (InvalidDataException)
+        {
+            ValidateArchive(temp, "assets/gml/objects/Game.gml");
+        }
         AtomicReplace(temp, previous);
     }
 

@@ -26,7 +26,7 @@ internal static class InputSafety
         if (normalized.Split('/').Any(part => part is "" or "." or "..") || normalized.Contains(':'))
             throw new InvalidDataException("Asset path contains an unsafe segment.");
 
-        return Path.Combine("assets", normalized.Replace('/', Path.DirectorySeparatorChar));
+        return normalized;
     }
 
     public static bool IsSafeExternalUri(string? value)
