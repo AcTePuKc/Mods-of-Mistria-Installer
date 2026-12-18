@@ -139,9 +139,16 @@ public sealed class CrashSourceIndex : IDisposable
             {
                 // Zip entries are ordinal-cased, and the runtime prints the path it was given, so
                 // an exact hit is the normal case and the scan is the fallback for a mismatch.
-                var entry = _archive.GetEntry(path) ??
-                            _archive.Entries.FirstOrDefault(candidate =>
-                                string.Equals(candidate.FullName, path, StringComparison.OrdinalIgnoreCase));
+                // Game 1.0.9 flattened assets.zip, while older crash reports retain the former
+                // assets/ prefix. Probe both spellings so diagnostics work with either layout.
+                var candidates = path.StartsWith("assets/", StringComparison.OrdinalIgnoreCase)
+                    ? new[] { path, path["assets/".Length..] }
+                    : new[] { path, "assets/" + path };
+                var entry = candidates.Select(candidate =>
+                                _archive.GetEntry(candidate) ??
+                                _archive.Entries.FirstOrDefault(actual =>
+                                    string.Equals(actual.FullName, candidate, StringComparison.OrdinalIgnoreCase)))
+                            .FirstOrDefault(actual => actual is not null);
 
                 if (entry is not null)
                 {

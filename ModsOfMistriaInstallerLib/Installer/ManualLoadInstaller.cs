@@ -31,9 +31,10 @@ public sealed class ManualLoadInstaller(IFileModifier fileModifier)
             using var buffer = new MemoryStream();
             source.CopyTo(buffer);
 
-            var destination = Path.Combine(
-                "assets",
-                sourcePath.Replace('/', Path.DirectorySeparatorChar));
+            // 1.0.9 stores assets directly at the archive root. Keep this separate
+            // manual-load copy on the same archive-relative path as the metadata,
+            // rather than recreating the legacy assets/ wrapper.
+            var destination = sourcePath.Replace('/', Path.DirectorySeparatorChar);
             fileModifier.Write(destination, buffer.ToArray());
             reportStatus($"Installed manual-load image: {sourcePath}", "");
         }

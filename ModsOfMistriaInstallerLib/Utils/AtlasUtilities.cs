@@ -23,7 +23,7 @@ public class AtlasUtilities
 
     public AtlasUtilities(string atlasDirectory, IFileModifier fileModifier)
     {
-        _atlasDirectory = Path.Combine("assets", "atlases");
+        _atlasDirectory = atlasDirectory;
         _fileModifier   = fileModifier;
         _atlases        = LoadAtlases();
         _stateManager = new AtlasStateManager(_atlases, _atlasDirectory, _fileModifier);

@@ -32,7 +32,7 @@ public class ZipPristineSource : IPristineSource, IDisposable
     }
 
     public IReadOnlyList<string> GmlFiles() => _entries.Keys
-        .Where(n => n.StartsWith("assets/gml/", StringComparison.Ordinal)
+        .Where(n => n.StartsWith("gml/", StringComparison.Ordinal)
                     && n.EndsWith(".gml", StringComparison.Ordinal))
         .Order(StringComparer.Ordinal)
         .ToList();

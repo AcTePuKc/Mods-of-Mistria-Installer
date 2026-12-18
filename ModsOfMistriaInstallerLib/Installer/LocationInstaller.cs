@@ -26,23 +26,21 @@ namespace Garethp.ModsOfMistriaInstallerLib.Installer;
 //    locations, sorted) — this is what the mod author saw when saving in Tiled.
 // 4. Build local→name and name→globalId translation maps.
 // 5. Patch destination_id values in every TMX file under each mod's tiled/.
-// 6. Copy patched TMX files to assets/tiled/ and write the merged
-//    locations.toml to assets/fiddle/locations.toml.
+// 6. Copy patched TMX files to tiled/ and write the merged
+//    locations.toml to fiddle/locations.toml.
 //
 // Assumption: mod authors develop against vanilla + their own mod only.
 //
 public class LocationInstaller
 {
-    private readonly string _assetsLocation;
     private readonly IFileModifier _fileModifier;
 
     private static readonly Regex DestinationIdRegex = new(
         @"(<property\s+name=""destination_id""\s+type=""int""\s+propertytype=""LocationId""\s+value="")(\d+)("")",
         RegexOptions.Compiled);
 
-    public LocationInstaller(string fomLocation, IFileModifier fileModifier)
+    public LocationInstaller(IFileModifier fileModifier)
     {
-        _assetsLocation = Path.Combine(fomLocation, "assets");
         _fileModifier = fileModifier;
     }
 
@@ -51,7 +49,7 @@ public class LocationInstaller
         var modList = mods.ToList();
 
         // ── 1. Read vanilla location keys (vanilla is restored before this runs) ──
-        var vanillaTable = TomlSerializer.Deserialize<TomlTable>(_fileModifier.Read("assets/fiddle/locations.toml"))
+        var vanillaTable = TomlSerializer.Deserialize<TomlTable>(_fileModifier.Read("fiddle/locations.toml"))
                            ?? new TomlTable();
         var vanillaKeys  = SortedLocationKeys(vanillaTable);
 
@@ -131,8 +129,7 @@ public class LocationInstaller
         foreach (var (id, def) in newLocations)
             merged[id] = def.Data;
 
-        var dest = Path.Combine("assets", "fiddle", "locations.toml");
-        _fileModifier.Write(dest, TomlSerializer.Serialize(merged));
+        _fileModifier.Write("fiddle/locations.toml", TomlSerializer.Serialize(merged));
 
         reportStatus($"locations.toml: added {newLocations.Count} new location(s)", "");
     }
@@ -147,7 +144,7 @@ public class LocationInstaller
         foreach (var path in tiledFiles)
         {
             var relPath = RelativePath(mod, path);
-            var dest = Path.Combine("assets", relPath.Replace('/', Path.DirectorySeparatorChar));
+            var dest = relPath;
 
             if (!relPath.EndsWith(".tmx", StringComparison.OrdinalIgnoreCase))
             {

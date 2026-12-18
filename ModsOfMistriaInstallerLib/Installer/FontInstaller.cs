@@ -4,7 +4,7 @@ using Garethp.ModsOfMistriaInstallerLib.Utils;
 namespace Garethp.ModsOfMistriaInstallerLib.Installer;
 
 // Installs raw font files shipped by a mod. Font metadata is handled by
-// TOMLInstaller, but the binary font itself must also be present in assets/.
+// TOMLInstaller, but the binary font itself must also be present in the archive.
 public sealed class FontInstaller(IFileModifier fileModifier)
 {
     public void Install(IMod mod, Action<string, string> reportStatus)
@@ -20,9 +20,8 @@ public sealed class FontInstaller(IFileModifier fileModifier)
             using var buffer = new MemoryStream();
             source.CopyTo(buffer);
 
-            var destination = Path.Combine(
-                "assets",
-                normalizedRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            // Game 1.0.9 flattened assets.zip, so font files live directly under fonts/.
+            var destination = normalizedRelativePath.Replace('/', Path.DirectorySeparatorChar);
             fileModifier.Write(destination, buffer.ToArray());
             reportStatus($"Installed font: {normalizedRelativePath}", "");
         }

@@ -30,7 +30,6 @@ public sealed class ModInstallationException : InvalidOperationException
 public class ModInstaller
 {
     private readonly string _fomLocation;
-    private readonly string _assetsLocation;
     private readonly string _atlasDirectory;
     // Assigned when an archive rebuild transaction begins, before any installer uses it.
     private IFileModifier _fileModifier = null!;
@@ -38,8 +37,7 @@ public class ModInstaller
     public ModInstaller(string fomLocation, string modsLocation)
     {
         _fomLocation    = fomLocation;
-        _assetsLocation = Path.Combine(fomLocation, "assets");
-        _atlasDirectory = Path.Combine(_assetsLocation, "atlases");
+        _atlasDirectory = "atlases";
     }
 
     public static IEnumerable<IGenerator> GetGenerators()
@@ -162,7 +160,7 @@ public class ModInstaller
         // Location pre-pass: merges all mod locations and patches TMX destination_ids
         // before the per-mod loop so that positional LocationIds are globally consistent.
         phase("", "Merging locations");
-        new LocationInstaller(_fomLocation, _fileModifier).Install(installMods, reportStatus);
+        new LocationInstaller(_fileModifier).Install(installMods, reportStatus);
 
         foreach (var mod in installMods)
         {

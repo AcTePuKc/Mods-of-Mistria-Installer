@@ -1,4 +1,5 @@
 using Garethp.ModsOfMistriaInstallerLib.Crash;
+using System.IO.Compression;
 
 namespace ModsOfMistriaInstallerLibTests.Crash;
 
@@ -66,5 +67,27 @@ public class CrashSourceIndexTest
         {
             if (File.Exists(outside)) File.Delete(outside);
         }
+    }
+
+    [Test]
+    public void ReadsFlatArchiveEntryForLegacyAssetsPath()
+    {
+        Directory.Delete(Path.Combine(_gameFolder, "assets"), true);
+        var archivePath = Path.Combine(_gameFolder, "assets.zip");
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry("gml/source.gml");
+            using var writer = new StreamWriter(entry.Open());
+            writer.Write("""
+                function source() {
+                    return 1;
+                }
+                """);
+        }
+
+        using var index = CrashSourceIndex.Open(_gameFolder);
+
+        Assert.That(index.ReadAll("assets/gml/source.gml"), Is.EqualTo(
+            new[] { "function source() {", "    return 1;", "}" }));
     }
 }

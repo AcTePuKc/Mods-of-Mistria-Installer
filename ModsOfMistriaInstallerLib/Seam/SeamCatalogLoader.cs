@@ -761,12 +761,11 @@ public static class SeamCatalogLoader
 
     private static string Norm(string text) => text.Replace("\r\n", "\n");
 
-    // Catalog `file` values are repo-style ("gml/objects/..."). Zip entries
-    // carry the "assets/" prefix. Accept both.
+    // Catalog `file` values are archive-relative repo paths ("gml/objects/...").
     private static string NormFilePath(string raw)
     {
         var path = raw.Replace('\\', '/').TrimStart('/');
-        return path.StartsWith("assets/", StringComparison.Ordinal) ? path : $"assets/{path}";
+        return path;
     }
 
     // Absent, empty and whitespace-only string fields all read as missing; the

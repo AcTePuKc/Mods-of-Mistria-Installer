@@ -85,7 +85,7 @@ public class SeamStagerTest
         var pristine = Pristine(new Dictionary<string, string>
         {
             [rel] = fileText,
-            ["assets/gml/A.gml"] = GoodPristine,
+            ["gml/A.gml"] = GoodPristine,
         });
 
         return SeamStager.Simulate(catalog, pristine)[rel].Text;
@@ -94,7 +94,7 @@ public class SeamStagerTest
     [Test]
     public void ShouldSurviveWhitespaceDriftInATargetSeam()
     {
-        var staged = StageOne(Base + GoodSeam + TargetSeam, TargetPristine, "assets/gml/D.gml");
+        var staged = StageOne(Base + GoodSeam + TargetSeam, TargetPristine, "gml/D.gml");
 
         var lines = staged.Split('\n');
         Assert.That(lines[1], Does.Contain("hp    -=   amount;"));
@@ -108,8 +108,8 @@ public class SeamStagerTest
         var catalog = Load(Base + GoodSeam + TargetSeam);
         var pristine = Pristine(new Dictionary<string, string>
         {
-            ["assets/gml/D.gml"] = "function other() {\n}\n",
-            ["assets/gml/A.gml"] = GoodPristine,
+            ["gml/D.gml"] = "function other() {\n}\n",
+            ["gml/A.gml"] = GoodPristine,
         });
 
         var exception = Assert.Throws<SeamStagingException>(() => SeamStager.Simulate(catalog, pristine));
@@ -123,8 +123,8 @@ public class SeamStagerTest
         var catalog = Load(Base + GoodSeam + TargetSeam);
         var pristine = Pristine(new Dictionary<string, string>
         {
-            ["assets/gml/D.gml"] = "function damage(amount) {\n    flash();\n}\n",
-            ["assets/gml/A.gml"] = GoodPristine,
+            ["gml/D.gml"] = "function damage(amount) {\n    flash();\n}\n",
+            ["gml/A.gml"] = GoodPristine,
         });
 
         var exception = Assert.Throws<SeamStagingException>(() => SeamStager.Simulate(catalog, pristine));
@@ -140,9 +140,9 @@ public class SeamStagerTest
         var catalog = Load(Base + GoodSeam + TargetSeam);
         var pristine = Pristine(new Dictionary<string, string>
         {
-            ["assets/gml/D.gml"] =
+            ["gml/D.gml"] =
                 "function damage(amount) {\n    if (armored) { hp -= amount; }\n    flash();\n}\n",
-            ["assets/gml/A.gml"] = GoodPristine,
+            ["gml/A.gml"] = GoodPristine,
         });
 
         var exception = Assert.Throws<SeamStagingException>(() => SeamStager.Simulate(catalog, pristine));
@@ -153,7 +153,7 @@ public class SeamStagerTest
     [Test]
     public void ShouldRenameAndAppendTheWrapper()
     {
-        var staged = StageOne(Base + FilterHook + GoodSeam + WrapSeam, WrapPristine, "assets/gml/E.gml");
+        var staged = StageOne(Base + FilterHook + GoodSeam + WrapSeam, WrapPristine, "gml/E.gml");
 
         Assert.That(staged, Does.Contain(
             "static __mmapi_orig_describe = function(kind, label=\"x\") {\n"
@@ -171,8 +171,8 @@ public class SeamStagerTest
         var recursive = WrapPristine.Replace("return kind + label;", "return describe(kind, label);");
         var pristine = Pristine(new Dictionary<string, string>
         {
-            ["assets/gml/E.gml"] = recursive,
-            ["assets/gml/A.gml"] = GoodPristine,
+            ["gml/E.gml"] = recursive,
+            ["gml/A.gml"] = GoodPristine,
         });
 
         var exception = Assert.Throws<SeamStagingException>(() => SeamStager.Simulate(catalog, pristine));
@@ -252,9 +252,9 @@ public class SeamStagerTest
 
     private static readonly Dictionary<string, string> RewriteFiles = new()
     {
-        ["assets/gml/objects/Game.gml"] = PristineGame,
-        ["assets/gml/scripts/UI/Node.gml"] = PristineNode,
-        ["assets/gml/scripts/Plain.gml"] = PristinePlain,
+        ["gml/objects/Game.gml"] = PristineGame,
+        ["gml/scripts/UI/Node.gml"] = PristineNode,
+        ["gml/scripts/Plain.gml"] = PristinePlain,
     };
 
     private static Dictionary<string, StagedFile> Stage(string catalogText = RewriteCatalog,
@@ -275,7 +275,7 @@ public class SeamStagerTest
     [Test]
     public void ShouldRewriteDirectCalls()
     {
-        var text = Stage()["assets/gml/scripts/UI/Node.gml"].Text;
+        var text = Stage()["gml/scripts/UI/Node.gml"].Text;
 
         Assert.That(GmlScanner.FindCalls(text, "local_get"), Is.Empty);
         var sites = GmlScanner.FindCalls(text, "mmapi_local_get");
@@ -291,7 +291,7 @@ public class SeamStagerTest
     [Test]
     public void ShouldKeepCommentsStringsAndLongerIdentifiers()
     {
-        var text = Stage()["assets/gml/scripts/UI/Node.gml"].Text;
+        var text = Stage()["gml/scripts/UI/Node.gml"].Text;
 
         Assert.That(text, Does.Contain("// a comment naming local_get(key) is not a call"));
         Assert.That(text, Does.Contain("\"a string naming local_get(key) is not a call\""));
@@ -301,7 +301,7 @@ public class SeamStagerTest
     [Test]
     public void ShouldRewriteSeamInjectedTextAfterSeams()
     {
-        var game = Stage()["assets/gml/objects/Game.gml"];
+        var game = Stage()["gml/objects/Game.gml"];
 
         Assert.That(game.Text, Does.Contain("t_game_step"));
         Assert.That(game.Text, Does.Contain("var greet = mmapi_local_get(\"mod/greeting\");"));
@@ -311,7 +311,7 @@ public class SeamStagerTest
     [Test]
     public void ShouldNotStageFilesWithoutCallSites()
     {
-        Assert.That(Stage(), Does.Not.ContainKey("assets/gml/scripts/Plain.gml"));
+        Assert.That(Stage(), Does.Not.ContainKey("gml/scripts/Plain.gml"));
     }
 
     [Test]
@@ -322,7 +322,7 @@ public class SeamStagerTest
         // identifier are not calls, so nothing is rewritten
         var files = new Dictionary<string, string>(RewriteFiles)
         {
-            ["assets/gml/scripts/Mentions.gml"] =
+            ["gml/scripts/Mentions.gml"] =
                 "function mentions(key) {\n"
                 + "    // local_get(key) named in a comment\n"
                 + "    var s = \"local_get(key)\";\n"
@@ -330,7 +330,7 @@ public class SeamStagerTest
                 + "}\n",
         };
 
-        Assert.That(Stage(files: files), Does.Not.ContainKey("assets/gml/scripts/Mentions.gml"));
+        Assert.That(Stage(files: files), Does.Not.ContainKey("gml/scripts/Mentions.gml"));
     }
 
     [Test]
@@ -338,12 +338,12 @@ public class SeamStagerTest
     {
         var files = new Dictionary<string, string>(RewriteFiles)
         {
-            ["assets/gml/scripts/mmapi/mmapi_local.gml"] = WrapperGml,
+            ["gml/scripts/mmapi/mmapi_local.gml"] = WrapperGml,
         };
 
         var staged = Stage(files: files);
 
-        Assert.That(staged, Does.Not.ContainKey("assets/gml/scripts/mmapi/mmapi_local.gml"));
+        Assert.That(staged, Does.Not.ContainKey("gml/scripts/mmapi/mmapi_local.gml"));
     }
 
     [Test]
@@ -351,7 +351,7 @@ public class SeamStagerTest
     {
         var files = new Dictionary<string, string>(RewriteFiles)
         {
-            ["assets/gml/scripts/UI/Node.gml"] = "function f() {\n    return local_get(a, b);\n}\n",
+            ["gml/scripts/UI/Node.gml"] = "function f() {\n    return local_get(a, b);\n}\n",
         };
 
         var exception = Assert.Throws<SeamStagingException>(() => Stage(files: files));
@@ -365,7 +365,7 @@ public class SeamStagerTest
     {
         var files = new Dictionary<string, string>(RewriteFiles)
         {
-            ["assets/gml/scripts/UI/Node.gml"] = "function f() {\n    return thing.local_get(key);\n}\n",
+            ["gml/scripts/UI/Node.gml"] = "function f() {\n    return thing.local_get(key);\n}\n",
         };
 
         var exception = Assert.Throws<SeamStagingException>(() => Stage(files: files));
@@ -378,7 +378,7 @@ public class SeamStagerTest
     {
         var files = new Dictionary<string, string>(RewriteFiles)
         {
-            ["assets/gml/scripts/UI/Node.gml"] = "function local_get(key) {\n    return key;\n}\n",
+            ["gml/scripts/UI/Node.gml"] = "function local_get(key) {\n    return key;\n}\n",
         };
 
         var exception = Assert.Throws<SeamStagingException>(() => Stage(files: files));
@@ -391,7 +391,7 @@ public class SeamStagerTest
     {
         var files = new Dictionary<string, string>
         {
-            ["assets/gml/scripts/Plain.gml"] = PristinePlain,
+            ["gml/scripts/Plain.gml"] = PristinePlain,
         };
 
         var exception = Assert.Throws<SeamStagingException>(
@@ -405,8 +405,8 @@ public class SeamStagerTest
     {
         var files = new Dictionary<string, string>(RewriteFiles)
         {
-            ["assets/gml/scripts/UI/Node.gml"] = "function f() {\n    return local_get(a, b);\n}\n",
-            ["assets/gml/scripts/UI/Peer.gml"] = "function g() {\n    return thing.local_get(key);\n}\n",
+            ["gml/scripts/UI/Node.gml"] = "function f() {\n    return local_get(a, b);\n}\n",
+            ["gml/scripts/UI/Peer.gml"] = "function g() {\n    return thing.local_get(key);\n}\n",
         };
 
         var exception = Assert.Throws<SeamStagingException>(() => Stage(files: files));
@@ -421,10 +421,10 @@ public class SeamStagerTest
     {
         var files = new Dictionary<string, string>(RewriteFiles)
         {
-            ["assets/gml/scripts/UI/Node.gml"] = PristineNode.Replace("\n", "\r\n"),
+            ["gml/scripts/UI/Node.gml"] = PristineNode.Replace("\n", "\r\n"),
         };
 
-        var node = Stage(files: files)["assets/gml/scripts/UI/Node.gml"];
+        var node = Stage(files: files)["gml/scripts/UI/Node.gml"];
 
         Assert.That(node.Eol, Is.EqualTo("\r\n"));
         var encoded = Encoding.UTF8.GetString(node.Encode());

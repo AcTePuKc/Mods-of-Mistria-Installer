@@ -62,10 +62,10 @@ public class ModInstallerTest
         using (var live = ZipFile.OpenRead(new AssetsStore(_fom).LivePath))
         {
             // The marker appears only in seamed text
-            Assert.That(ReadEntry(live, "assets/gml/objects/Game.gml"), Does.Contain("__momi_test_game_step"));
-            Assert.That(live.GetEntry("assets/gml/scripts/mmapi/mmapi.gml"), Is.Not.Null);
+            Assert.That(ReadEntry(live, "gml/objects/Game.gml"), Does.Contain("__momi_test_game_step"));
+            Assert.That(live.GetEntry("gml/scripts/mmapi/mmapi.gml"), Is.Not.Null);
             Assert.That(live.GetEntry(SeamStager.HookCatalogRel), Is.Not.Null);
-            Assert.That(live.GetEntry("assets/gml/scripts/testmod/core/State.gml"), Is.Not.Null);
+            Assert.That(live.GetEntry("gml/scripts/testmod/core/State.gml"), Is.Not.Null);
             Assert.That(live.GetEntry("manifest.toml"), Is.Not.Null);
         }
 
@@ -92,8 +92,8 @@ public class ModInstallerTest
 
         using (var live = ZipFile.OpenRead(new AssetsStore(_fom).LivePath))
         {
-            Assert.That(live.GetEntry("assets/gml/scripts/testmod/core/State.gml"), Is.Not.Null);
-            Assert.That(live.Entries.Any(e => e.FullName.StartsWith("assets/gml/scripts/othermod/")), Is.False,
+            Assert.That(live.GetEntry("gml/scripts/testmod/core/State.gml"), Is.Not.Null);
+            Assert.That(live.Entries.Any(e => e.FullName.StartsWith("gml/scripts/othermod/")), Is.False,
                 "an excluded mod's gml must not land");
         }
 
@@ -114,7 +114,7 @@ public class ModInstallerTest
         Assert.That(result.Summary(), Is.EqualTo("1 mod(s) installed"));
 
         using var live = ZipFile.OpenRead(new AssetsStore(_fom).LivePath);
-        Assert.That(live.GetEntry("assets/gml/scripts/mmapi/mmapi.gml"), Is.Not.Null,
+        Assert.That(live.GetEntry("gml/scripts/mmapi/mmapi.gml"), Is.Not.Null,
             "a content-only install must still stage the layer");
         Assert.That(live.GetEntry("manifest.toml"), Is.Not.Null);
     }
@@ -139,9 +139,9 @@ public class ModInstallerTest
 
         using (var live = ZipFile.OpenRead(new AssetsStore(_fom).LivePath))
         {
-            Assert.That(live.GetEntry("assets/gml/scripts/mmapi/mmapi.gml"), Is.Null,
+            Assert.That(live.GetEntry("gml/scripts/mmapi/mmapi.gml"), Is.Null,
                 "the layer must not stage against a moved game build");
-            Assert.That(live.Entries.Any(e => e.FullName.StartsWith("assets/gml/scripts/testmod/")), Is.False);
+            Assert.That(live.Entries.Any(e => e.FullName.StartsWith("gml/scripts/testmod/")), Is.False);
             Assert.That(live.GetEntry("manifest.toml"), Is.Not.Null);
         }
 
@@ -239,9 +239,9 @@ public class ModInstallerTest
         var livePath = Path.Combine(_fom, "assets.zip");
         File.Delete(livePath);
         using var archive = ZipFile.Open(livePath, ZipArchiveMode.Create);
-        WriteEntry(archive, "assets/gml/objects/Game.gml", game);
-        WriteEntry(archive, "assets/gml/objects/Other.gml", SyntheticLayer.PristineOther);
-        WriteEntry(archive, "assets/fiddle/locations.toml", "");
+        WriteEntry(archive, "gml/objects/Game.gml", game);
+        WriteEntry(archive, "gml/objects/Other.gml", SyntheticLayer.PristineOther);
+        WriteEntry(archive, "fiddle/locations.toml", "");
     }
 
     private string[] GameManifestIds()
