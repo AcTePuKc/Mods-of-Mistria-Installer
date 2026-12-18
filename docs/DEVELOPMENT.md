@@ -51,6 +51,19 @@ workflow rejects a tag that does not match the built version.
 The three-platform CI runs once for every pull request and again after merges to `develop` or `main`.
 Windows CI also enforces complete localization resources, the no-em-dash rule, and CLI smoke tests.
 
+### Platform release availability
+
+Each platform is validated with its own native GML checker. Windows and Linux/SteamOS release lanes are
+independent: once their own checks pass, their packages may be published even if a GitHub-hosted macOS
+runner is temporarily unavailable. macOS validation is still required before a macOS package is added;
+do not disable or treat a failed native macOS check as a passing result.
+
+The protected-branch merge gates are the Windows test, Linux test, and dependency audit. This avoids a
+hosted-runner outage indefinitely blocking validated Windows/Linux fixes while leaving the macOS check
+visible on every pull request. When macOS capacity returns, rerun the existing GitHub release workflow
+to add its missing asset; the workflow refuses to replace already-published Windows/Linux assets. For a
+macOS-only Nexus retry, run the Nexus workflow with only macOS selected.
+
 GitHub prereleases are deliberate test candidates, not an artifact for every `develop` merge. Create a
 tag such as `v0.3.0-rc.1` from `develop` and publish it as a GitHub prerelease when testers need a
 downloadable build. The normal release workflow produces its platform binaries, while Nexus publishing
