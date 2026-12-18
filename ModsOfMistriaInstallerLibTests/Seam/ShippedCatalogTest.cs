@@ -89,7 +89,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("start_floor"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "dungeon_side_room_range");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/GameplaySystems/Dungeon/DungeonRunner.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/GameplaySystems/Dungeon/DungeonRunner.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "dungeon.side_room_range" }));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Filter));
         Assert.That(seam.TargetFn, Is.EqualTo("try_create_side_room"));
@@ -110,7 +110,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("selected fish"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "fishing_fish_selected");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/Player/FishingHub.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/Player/FishingHub.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "fishing.fish_selected" }));
         Assert.That(seam.Marker, Is.EqualTo("mmapi_fishing_run_fish_selected_callbacks"));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Emit));
@@ -126,7 +126,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("Swim"));
 
         var landing = _catalog.Seams.Single(s => s.Id == "player_jump_attack_landing");
-        Assert.That(landing.File, Is.EqualTo("assets/gml/scripts/Player/AriFsm.gml"));
+        Assert.That(landing.File, Is.EqualTo("gml/scripts/Player/AriFsm.gml"));
         Assert.That(landing.Hooks, Is.EqualTo(new[] { "player.jump_attack_landing" }));
         Assert.That(landing.Replace, Does.Contain("GRID.node_index_for_room_position"));
         Assert.That(landing.Replace, Does.Contain("mmapi_apply_filters(\"player.jump_attack_landing\""));
@@ -150,7 +150,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("attempted donation"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "museum_donation_attempted");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/Museum.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/Museum.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "museum.donation_attempted" }));
         Assert.That(seam.Marker, Is.EqualTo("mmapi_museum_run_donation_attempted_callbacks"));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Emit));
@@ -166,7 +166,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("museum.donation_attempted"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "museum_donate_item");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/Museum.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/Museum.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "museum.donate_item" }));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Emit));
         Assert.That(seam.TargetFn, Is.EqualTo("donate_item_to_museum"));
@@ -188,7 +188,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("player.acquire_perk"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "player_perk_acquired");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/GameplaySystems/Player/Ari.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/GameplaySystems/Player/Ari.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "player.perk_acquired" }));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Emit));
         Assert.That(seam.TargetFn, Is.EqualTo("acquire_perk"));
@@ -204,7 +204,7 @@ public class ShippedCatalogTest
         Assert.That(_catalog.DeclaredCounts!.EngineFixes, Is.EqualTo(19));
 
         var fix = _catalog.EngineFixes.Single(f => f.Id == "store_pet_cosmetic_entry");
-        Assert.That(fix.File, Is.EqualTo("assets/gml/scripts/Stores.gml"));
+        Assert.That(fix.File, Is.EqualTo("gml/scripts/Stores.gml"));
         Assert.That(fix.Anchor, Does.Contain("ItemId.AnimalCosmetic"));
         Assert.That(fix.Anchor, Does.Contain("Failed to parse an item"));
         Assert.That(fix.Replace, Does.Contain("entry[$ \"pet_cosmetic\"] != undefined"));
@@ -217,7 +217,7 @@ public class ShippedCatalogTest
     public void ShouldRejectAmbiguousRecipeComponentSelectorsBeforeVanillaParsesThem()
     {
         var fix = _catalog.EngineFixes.Single(f => f.Id == "recipe_component_schema_validation");
-        Assert.That(fix.File, Is.EqualTo("assets/gml/scripts/GameplaySystems/Items/Items.gml"));
+        Assert.That(fix.File, Is.EqualTo("gml/scripts/GameplaySystems/Items/Items.gml"));
         Assert.That(fix.Anchor, Does.Contain("if component[$ \"item\"] != undefined"));
         Assert.That(fix.Replace, Does.Contain("expected exactly one selector key"));
         Assert.That(fix.Replace, Does.Contain("minutes requires hours"));
@@ -264,7 +264,7 @@ public class ShippedCatalogTest
     {
         var fix = _catalog.EngineFixes.Single(f => f.Id == "title_aim_version");
 
-        Assert.That(fix.File, Is.EqualTo("assets/gml/scripts/UI/Anchor/Menus/TitleMenu.gml"));
+        Assert.That(fix.File, Is.EqualTo("gml/scripts/UI/Anchor/Menus/TitleMenu.gml"));
         Assert.That(fix.Anchor, Does.Contain("self.sha_text.set_text(display)"));
         Assert.That(fix.Replace, Does.Contain("global[$ \"__aim_installer_version\"]"));
         Assert.That(fix.Replace, Does.Contain(".set_text(\"AIM \" + aim_version)"));
@@ -282,7 +282,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("items.dropped"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "factory_product_drops");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/GameplaySystems/Data/Grid/Furniture.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/GameplaySystems/Data/Grid/Furniture.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "factory.product_drops" }));
         Assert.That(seam.Op, Is.Null);
         Assert.That(seam.Replace, Does.Contain("mmapi_apply_filters(\"factory.product_drops\""));
@@ -301,14 +301,14 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("custom entry"));
 
         var filter = _catalog.Seams.Single(s => s.Id == "ui_eod_calendar_events");
-        Assert.That(filter.File, Is.EqualTo("assets/gml/scripts/UI/Anchor/Menus/EodMenu.gml"));
+        Assert.That(filter.File, Is.EqualTo("gml/scripts/UI/Anchor/Menus/EodMenu.gml"));
         Assert.That(filter.Hooks, Is.EqualTo(new[] { "ui.eod_calendar_events" }));
         Assert.That(filter.Replace, Does.Contain("mmapi_apply_filters(\"ui.eod_calendar_events\""));
         Assert.That(filter.Replace, Does.Contain("is_numeric(__mmapi_eod_events.count())"));
         Assert.That(filter.Marker, Is.EqualTo("mmapi_ui_eod_calendar_events_filter"));
 
         var fallback = _catalog.Seams.Single(s => s.Id == "ui_eod_notification_custom_entry");
-        Assert.That(fallback.File, Is.EqualTo("assets/gml/scripts/UI/Anchor/Menus/EodMenu.gml"));
+        Assert.That(fallback.File, Is.EqualTo("gml/scripts/UI/Anchor/Menus/EodMenu.gml"));
         Assert.That(fallback.Hooks, Is.EqualTo(new[] { "ui.eod_calendar_events" }));
         Assert.That(fallback.Replace, Does.Contain("default: // mmapi_ui_eod_notification_custom_entry"));
         Assert.That(fallback.Replace, Does.Contain("icon = event[$ \"icon\"]"));
@@ -325,7 +325,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("source"));
 
         var main = _catalog.Seams.Single(s => s.Id == "furniture_preview_sprite");
-        Assert.That(main.File, Is.EqualTo("assets/gml/scripts/GameplaySystems/Data/Grid/Furniture.gml"));
+        Assert.That(main.File, Is.EqualTo("gml/scripts/GameplaySystems/Data/Grid/Furniture.gml"));
         Assert.That(main.Hooks, Is.EqualTo(new[] { "furniture.preview_sprite" }));
         Assert.That(main.Op, Is.EqualTo(DispatchOp.Filter));
         Assert.That(main.Replace, Does.Contain("source: \"main_sprite\""));
@@ -366,7 +366,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("built and spawned"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "ui_tooltip_opened");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/UI/Anchor/Menus/TooltipMenu.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/UI/Anchor/Menus/TooltipMenu.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "ui.tooltip_opened" }));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Emit));
         Assert.That(seam.Anchor, Is.EqualTo("    popup.spawn();\n    return popup;"));
@@ -388,7 +388,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("engine conversation completion"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "dialogue_finished");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/GameplaySystems/Dialogue/ConversationDriver.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/GameplaySystems/Dialogue/ConversationDriver.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "dialogue.finished" }));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Emit));
         Assert.That(seam.TargetFn, Is.EqualTo("finish_conversation"));
@@ -405,7 +405,7 @@ public class ShippedCatalogTest
         Assert.That(purchase, Is.Not.Null);
         Assert.That(purchase!.Kind, Is.EqualTo(HookKind.Event));
         var purchaseSeam = _catalog.Seams.Single(s => s.Id == "store_purchase");
-        Assert.That(purchaseSeam.File, Is.EqualTo("assets/gml/scripts/UI/Anchor/Menus/StoreMenu.gml"));
+        Assert.That(purchaseSeam.File, Is.EqualTo("gml/scripts/UI/Anchor/Menus/StoreMenu.gml"));
         Assert.That(purchaseSeam.Hooks, Is.EqualTo(new[] { "store.purchase" }));
         Assert.That(purchaseSeam.Replace, Does.Contain("items: item_list_of_lists"));
         Assert.That(purchaseSeam.Marker, Is.EqualTo("mmapi_store_run_purchase"));
@@ -433,7 +433,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("non-negative"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "store_basket_cost");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/UI/Anchor/Menus/StoreMenu.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/UI/Anchor/Menus/StoreMenu.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "store.basket_cost" }));
         Assert.That(seam.Replace, Does.Contain("mmapi_apply_filters(\"store.basket_cost\""));
         Assert.That(seam.Replace, Does.Contain("basket: self.basket"));
@@ -460,7 +460,7 @@ public class ShippedCatalogTest
             "pet_reward_generated_item",
         }));
         Assert.That(seams, Has.All.Matches<SeamEntry>(s =>
-            s.File == "assets/gml/scripts/Pet.gml" && s.Op == DispatchOp.Emit));
+            s.File == "gml/scripts/Pet.gml" && s.Op == DispatchOp.Emit));
     }
 
     [Test]
@@ -472,7 +472,7 @@ public class ShippedCatalogTest
         Assert.That(hook.Doc, Does.Contain("item drops, XP"));
 
         var seam = _catalog.Seams.Single(s => s.Id == "crop_harvest_destroy");
-        Assert.That(seam.File, Is.EqualTo("assets/gml/scripts/GameplaySystems/Data/Grid/Crops.gml"));
+        Assert.That(seam.File, Is.EqualTo("gml/scripts/GameplaySystems/Data/Grid/Crops.gml"));
         Assert.That(seam.Hooks, Is.EqualTo(new[] { "crop.harvest_destroy" }));
         Assert.That(seam.Marker, Is.EqualTo("mmapi_crop_run_harvest_destroy_filters"));
         Assert.That(seam.Op, Is.EqualTo(DispatchOp.Filter));

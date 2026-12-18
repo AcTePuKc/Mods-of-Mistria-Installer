@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.5 - 2026-12-18
+
+### Fields of Mistria 1.0.9 support
+
+- Updated archive handling for Fields of Mistria 1.0.9, whose `assets.zip` now stores game files
+  at the archive root rather than below the former `assets/` wrapper.
+- GML, TOML, locations, atlases, fonts, manual-load images, and other mod content now install at
+  the correct 1.0.9 archive paths without recreating a second legacy `assets/` tree.
+- Crash diagnostics recognise both the legacy and 1.0.9 path spellings, so older reports remain
+  useful against a current game archive.
+
 ## 0.2.4 - 2026-11-07
 
 ### Security maintenance

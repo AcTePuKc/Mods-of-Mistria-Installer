@@ -10,13 +10,24 @@ public class MockFileModifier: IFileModifier
 
     public MockFileModifier(Dictionary<string, string> files)
     {
-        _originalFiles = files.ToDictionary(x => x.Key.Replace("\\", "/"), x => x.Value);
-        _resultingFiles = files.ToDictionary(x => x.Key.Replace("\\", "/"), x => x.Value);
+        _originalFiles = files.ToDictionary(x => Normalize(x.Key), x => x.Value);
+        _resultingFiles = files.ToDictionary(x => Normalize(x.Key), x => x.Value);
+    }
+
+    // Most older fixtures predate game 1.0.9 and spell archive paths with an
+    // assets/ prefix. Keep their assertions readable while making the mock
+    // represent the flat archive layout used by the real modifiers.
+    private static string Normalize(string file)
+    {
+        var normalized = file.Replace("\\", "/");
+        return normalized.StartsWith("assets/", StringComparison.Ordinal)
+            ? normalized["assets/".Length..]
+            : normalized;
     }
 
     public bool Exists(string file)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
 
         // Directories count too, as in the real modifiers (Directory.Exists on disk,
         // "file/" entries in the zip). Installers probe a folder before searching it.
@@ -28,7 +39,7 @@ public class MockFileModifier: IFileModifier
 
     public string[] FindFiles(string path, string pattern)
     {
-        path = path.Replace("\\", "/");
+        path = Normalize(path);
         
         return _resultingFiles
             .Keys
@@ -39,14 +50,14 @@ public class MockFileModifier: IFileModifier
 
     public string Read(string file)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
         
         return _resultingFiles[file];
     }
 
     public Stream GetReadStream(string file)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
 
         // Binary payloads read back byte-exact. Anything written as bytes (an atlas image,
         // a replaced PNG) would be corrupted by the lossy string mirror below.
@@ -66,14 +77,14 @@ public class MockFileModifier: IFileModifier
 
     public void Write(string file, string contents)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
         
         _resultingFiles[file] = contents;
     }
 
     public void Write(string file, byte[] contents)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
 
         // Binary payloads stay byte-exact. The string store gets a lossy mirror so the
         // path still shows up in Exists and FindFiles.
@@ -83,7 +94,7 @@ public class MockFileModifier: IFileModifier
 
     public Stream GetWriteStream(string file)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
 
         // Callers write to the stream and then dispose it. Capture the bytes at that point
         // so atlas images land in the binary store exactly like a direct Write does.
@@ -109,7 +120,7 @@ public class MockFileModifier: IFileModifier
 
     public bool ConditionalRestoreBackup(string file, Func<bool> condition)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
         
         if (condition())
         {
@@ -122,14 +133,14 @@ public class MockFileModifier: IFileModifier
 
     public string GetFile(string file)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
         
         return _resultingFiles[file];
     }
 
     public byte[] GetBinaryFile(string file)
     {
-        file = file.Replace("\\", "/");
+        file = Normalize(file);
 
         return _binaryFiles[file];
     }

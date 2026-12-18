@@ -51,7 +51,7 @@ public static class GmlLayer
 
             var pathProblems = mod.GmlFiles
                 .Select(rel => Utils.PathSafety.PathProblem(
-                    $"assets/gml/scripts/{mod.Symbol}/{rel["gml/".Length..]}", $"mod '{mod.Id}' gml"))
+                    $"gml/scripts/{mod.Symbol}/{rel["gml/".Length..]}", $"mod '{mod.Id}' gml"))
                 .OfType<string>()
                 .ToList();
             if (pathProblems.Count > 0)
@@ -62,7 +62,7 @@ public static class GmlLayer
 
             symbolOwners[mod.Symbol] = $"mod '{mod.Id}'";
             foreach (var rel in mod.GmlFiles)
-                plan.Added[$"assets/gml/scripts/{mod.Symbol}/{rel["gml/".Length..]}"] = mod.Read(rel);
+                plan.Added[$"gml/scripts/{mod.Symbol}/{rel["gml/".Length..]}"] = mod.Read(rel);
             live.Add(mod);
         }
 
@@ -170,7 +170,7 @@ public static class GmlLayer
             {
                 // the mod's chunks as one unit, the way the boot's
                 // global-script compile sees them
-                var prefix = $"assets/gml/scripts/{mod.Symbol}/";
+                var prefix = $"gml/scripts/{mod.Symbol}/";
                 var targets = plan.Added.Keys
                     .Where(rel => rel.StartsWith(prefix, StringComparison.Ordinal))
                     .Order(StringComparer.Ordinal)
@@ -244,7 +244,7 @@ public static class GmlLayer
     {
         if (removeFiles)
         {
-            var prefix = $"assets/gml/scripts/{mod.Symbol}/";
+            var prefix = $"gml/scripts/{mod.Symbol}/";
             foreach (var rel in plan.Added.Keys.Where(r => r.StartsWith(prefix, StringComparison.Ordinal)).ToList())
                 plan.Added.Remove(rel);
         }

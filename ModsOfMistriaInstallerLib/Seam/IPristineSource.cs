@@ -2,7 +2,7 @@ namespace Garethp.ModsOfMistriaInstallerLib.Seam;
 
 // One abstraction over every pristine read: the backup archive, an arbitrary
 // build zip for the seam check, and the in-memory trees the tests use. Entries are
-// "assets/"-prefixed, matching seam-catalog `file` values, so an entry path
+// archive-relative, matching seam-catalog `file` values, so an entry path
 // round-trips 1:1.
 public interface IPristineSource
 {
@@ -13,7 +13,7 @@ public interface IPristineSource
     // exception at the read site.
     byte[]? Read(string entry);
 
-    // Every assets/gml/**/*.gml entry, ordinal-sorted. The call-rewrite pass
+    // Every gml/**/*.gml entry, ordinal-sorted. The call-rewrite pass
     // considers the whole engine tree, not just the files anchored entries name.
     IReadOnlyList<string> GmlFiles();
 }

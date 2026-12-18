@@ -21,7 +21,7 @@ public abstract class Installer
         Action<string, string> reportStatus
     );
 
-    // Returns the absolute destination path in assets/ for a file that lives at
+    // Returns the archive-relative destination path for a file that lives at
     // relPath inside the mod.
     protected string DestinationPath(string relPath) =>
         InputSafety.AssetPath(relPath);

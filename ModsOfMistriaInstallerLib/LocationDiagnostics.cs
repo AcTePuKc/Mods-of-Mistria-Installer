@@ -30,8 +30,8 @@ public static class LocationDiagnostics
             try
             {
                 using var archive = ZipFile.OpenRead(archivePath);
-                if (!archive.Entries.Any(entry => entry.FullName.Replace('\\', '/').StartsWith("assets/", StringComparison.OrdinalIgnoreCase)))
-                    return "assets.zip is readable but does not contain the expected assets/ game entries. Verify the game files through Steam.";
+                if (!archive.Entries.Any(entry => entry.FullName.Replace('\\', '/').Equals("gml/objects/Game.gml", StringComparison.OrdinalIgnoreCase)))
+                    return "assets.zip is readable but does not contain the expected game entries. Verify the game files through Steam.";
             }
             catch (InvalidDataException)
             {

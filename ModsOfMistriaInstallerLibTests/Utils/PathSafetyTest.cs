@@ -6,9 +6,9 @@ namespace ModsOfMistriaInstallerLibTests.Utils;
 public class PathSafetyTest
 {
     [Test]
-    public void ShouldAcceptAPathUnderAssets()
+    public void ShouldAcceptAnArchiveRelativePath()
     {
-        Assert.That(PathSafety.PathProblem("assets/gml/objects/Game.gml", "test `file`"), Is.Null);
+        Assert.That(PathSafety.PathProblem("gml/objects/Game.gml", "test `file`"), Is.Null);
     }
 
     [Test]
@@ -50,14 +50,14 @@ public class PathSafetyTest
     }
 
     [Test]
-    public void ShouldRejectAPathOutsideAssets()
+    public void ShouldAcceptAPathAtAnotherArchiveRoot()
     {
-        Assert.That(PathSafety.PathProblem("gml/A.gml", "test `file`"), Does.Contain("not under assets/"));
+        Assert.That(PathSafety.PathProblem("fiddle/items.toml", "test `file`"), Is.Null);
     }
 
     [Test]
     public void ShouldNameTheSourceInTheProblem()
     {
-        Assert.That(PathSafety.PathProblem("gml/A.gml", "manifest `added`"), Does.StartWith("manifest `added`:"));
+        Assert.That(PathSafety.PathProblem("../A.gml", "manifest `added`"), Does.StartWith("manifest `added`:"));
     }
 }
