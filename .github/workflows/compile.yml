@@ -49,11 +49,13 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
       - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check
+      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check --bin momi-gml-probe
       - uses: actions/upload-artifact@v7
         with:
           name: checker-${{ matrix.arch }}
-          path: tools/checker/target/${{ matrix.target }}/release/momi-gml-check.exe
+          path: |
+            tools/checker/target/${{ matrix.target }}/release/momi-gml-check.exe
+            tools/checker/target/${{ matrix.target }}/release/momi-gml-probe.exe
           if-no-files-found: error
 
   checker-linux:
@@ -62,11 +64,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
-      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --bin momi-gml-check
+      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --bin momi-gml-check --bin momi-gml-probe
       - uses: actions/upload-artifact@v7
         with:
           name: checker-linux-x64
-          path: tools/checker/target/release/momi-gml-check
+          path: |
+            tools/checker/target/release/momi-gml-check
+            tools/checker/target/release/momi-gml-probe
           if-no-files-found: error
 
   checker-macos:
@@ -76,11 +80,13 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
       - run: rustup target add x86_64-apple-darwin
-      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --target x86_64-apple-darwin --bin momi-gml-check
+      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --target x86_64-apple-darwin --bin momi-gml-check --bin momi-gml-probe
       - uses: actions/upload-artifact@v7
         with:
           name: checker-osx-x64
-          path: tools/checker/target/x86_64-apple-darwin/release/momi-gml-check
+          path: |
+            tools/checker/target/x86_64-apple-darwin/release/momi-gml-check
+            tools/checker/target/x86_64-apple-darwin/release/momi-gml-probe
           if-no-files-found: error
 
   compile-windows:
@@ -122,6 +128,7 @@ jobs:
       - run: dotnet test
         env:
           MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/${{ matrix.arch }}/momi-gml-check.exe
+          MOMI_GML_PROBE: ${{ github.workspace }}/tools/checker/dist/${{ matrix.arch }}/momi-gml-probe.exe
       - run: dotnet publish ${{ matrix.project }} -c Release -r ${{ matrix.arch }} -o Release
       - uses: actions/upload-artifact@v7
         with:
@@ -160,6 +167,7 @@ jobs:
       - run: dotnet test
         env:
           MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/linux-x64/momi-gml-check
+          MOMI_GML_PROBE: ${{ github.workspace }}/tools/checker/dist/linux-x64/momi-gml-probe
       - run: dotnet publish ${{ matrix.project }} -c Release -r linux-x64 -o Release
       - uses: actions/upload-artifact@v7
         with:
@@ -198,6 +206,7 @@ jobs:
       - run: dotnet test
         env:
           MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/osx-x64/momi-gml-check
+          MOMI_GML_PROBE: ${{ github.workspace }}/tools/checker/dist/osx-x64/momi-gml-probe
       - run: dotnet publish ${{ matrix.project }} -c Release -r osx-x64 -o Release
       - uses: actions/upload-artifact@v7
         with:

@@ -88,12 +88,13 @@ jobs:
         run: rustup target add ${{ matrix.target }}
       - name: Build the native checker
         shell: bash
-        run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check
+        run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check --bin momi-gml-probe
       - name: Stage the native checker
         shell: bash
         run: |
           mkdir -p tools/checker/dist/${{ matrix.rid }}
           cp tools/checker/target/${{ matrix.target }}/release/momi-gml-check${{ matrix.suffix }} tools/checker/dist/${{ matrix.rid }}/
+          cp tools/checker/target/${{ matrix.target }}/release/momi-gml-probe${{ matrix.suffix }} tools/checker/dist/${{ matrix.rid }}/
       - name: Restore
         run: dotnet restore
       - name: Build
@@ -102,6 +103,7 @@ jobs:
         run: dotnet test
         env:
           MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/${{ matrix.rid }}/momi-gml-check${{ matrix.suffix }}
+          MOMI_GML_PROBE: ${{ github.workspace }}/tools/checker/dist/${{ matrix.rid }}/momi-gml-probe${{ matrix.suffix }}
       - name: Read and verify the release version
         id: version
         shell: bash
