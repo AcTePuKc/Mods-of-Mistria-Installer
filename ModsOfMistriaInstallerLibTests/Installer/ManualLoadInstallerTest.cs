@@ -28,8 +28,12 @@ public class ManualLoadInstallerTest
         new ManualLoadInstaller(modifier).Install(mod, information, (_, _) => { });
 
         Assert.That(
-            modifier.GetFile("assets/animations/UI NEW/Loading Screen/spr_loading_bird_bg.png"),
+            modifier.GetFile("animations/UI NEW/Loading Screen/spr_loading_bird_bg.png"),
             Is.EqualTo("png-test-payload"));
+        Assert.That(
+            modifier.HasBinaryFile("assets/animations/UI NEW/Loading Screen/spr_loading_bird_bg.png"),
+            Is.False,
+            "1.0.9 archives are flat; manual-load must not recreate the legacy assets/ wrapper");
     }
 
     [Test]
@@ -49,6 +53,6 @@ public class ManualLoadInstallerTest
 
         new ManualLoadInstaller(modifier).Install(mod, information, (_, _) => { });
 
-        Assert.That(modifier.Exists("assets/animations/Modded/spr_normal.png"), Is.False);
+        Assert.That(modifier.Exists("animations/Modded/spr_normal.png"), Is.False);
     }
 }
