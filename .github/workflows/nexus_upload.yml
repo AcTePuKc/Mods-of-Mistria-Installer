@@ -4,88 +4,70 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing GitHub release tag to build and publish (for example, v0.2.1)"
+        description: "Existing GitHub release tag to build and publish (for example, v0.2.5)"
         required: true
         type: string
       upload_to_nexus:
-        description: "Upload to Nexus only when explicitly enabled"
+        description: "Upload selected platform packages to Nexus"
         required: true
         default: false
         type: boolean
       upload_windows:
-        description: "Upload the Windows package"
+        description: "Build and optionally upload the Windows package"
         required: false
         default: true
         type: boolean
       upload_linux:
-        description: "Upload the Linux / SteamOS package"
+        description: "Build and optionally upload the Linux / SteamOS package"
         required: false
         default: true
         type: boolean
       upload_macos:
-        description: "Upload the macOS package"
+        description: "Build and optionally upload the macOS package"
         required: false
         default: true
         type: boolean
 
-# Nexus upload is opt-in twice: the manual input must be true and the
-# repository variable NEXUS_UPLOAD_ENABLED must be set to the string "true".
-# Windows, Linux/SteamOS and macOS portable packages upload to their existing
-# Nexus files through the corresponding NEXUS_FILE_ID_* secrets. Each upload
-# archives the previous version of that platform file, updates the mod's
-# displayed version, and adds the checked-in Nexus changelog to the new file
-# version.
+permissions:
+  contents: read
 
 jobs:
-  # This workflow is its own run, so it cannot reach compile.yml's artifacts:
-  # it builds the checkers it needs. Three arches, since the publish steps
-  # below cover Windows, Linux and OSX from the one job. Only momi-gml-check
-  # is built: momi-gml-probe executes GML and never ships.
-  checker:
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: win-x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-          - arch: linux-x64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - arch: osx-x64
-            os: macos-latest
-            target: x86_64-apple-darwin
-
-    runs-on: ${{ matrix.os }}
-
+  select-platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.release_tag }}
-      - name: Add the Rust target
-        run: rustup target add ${{ matrix.target }}
-      - name: Build momi-gml-check
-        run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check
-      - name: Upload the ${{ matrix.arch }} checker
-        uses: actions/upload-artifact@v7
-        with:
-          name: checker-${{ matrix.arch }}
-          path: tools/checker/target/${{ matrix.target }}/release/momi-gml-check*
-          if-no-files-found: error
+      - id: matrix
+        shell: bash
+        env:
+          WINDOWS: ${{ inputs.upload_windows }}
+          LINUX: ${{ inputs.upload_linux }}
+          MACOS: ${{ inputs.upload_macos }}
+        run: |
+          value=$(jq -cn \
+            --argjson windows "$WINDOWS" \
+            --argjson linux "$LINUX" \
+            --argjson macos "$MACOS" '
+              {include: [
+                if $windows then {platform: "windows", runner: "windows-latest", rid: "win-x64", target: "x86_64-pc-windows-msvc", suffix: ".exe", artifact: "windows"} else empty end,
+                if $linux then {platform: "linux", runner: "ubuntu-latest", rid: "linux-x64", target: "x86_64-unknown-linux-gnu", suffix: "", artifact: "linux"} else empty end,
+                if $macos then {platform: "macos", runner: "macos-latest", rid: "osx-x64", target: "x86_64-apple-darwin", suffix: "", artifact: "macos"} else empty end
+              ]}')
+          echo "value=$value" >> "$GITHUB_OUTPUT"
 
-  nexus_package:
-    needs: checker
-
+  package-and-upload:
+    needs: select-platforms
+    if: needs.select-platforms.outputs.matrix != '{"include":[]}'
     strategy:
       fail-fast: false
-      matrix:
-        project: [ModsOfMistriaGUI]
-        arch: [win-x64]
-        os: [ubuntu-latest]
-        configuration: [Release]
-
-    runs-on: ${{ matrix.os }}
+      matrix: ${{ fromJSON(needs.select-platforms.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    # A retry may never upload two versions of the same platform file at once.
+    # Different platform file IDs can proceed independently, including while a
+    # macOS runner is unavailable.
+    concurrency:
+      group: nexus-release-${{ github.repository }}-${{ inputs.release_tag }}-${{ matrix.platform }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
@@ -96,59 +78,61 @@ jobs:
         env:
           SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
         run: |
-          if [ -z "$SIXLABORS_LICENSE" ]; then
-            echo "::error::SIXLABORS_LICENSE secret is required for ImageSharp 4.x builds."
-            exit 1
-          fi
+          test -n "$SIXLABORS_LICENSE"
           printf '%s' "$SIXLABORS_LICENSE" > ModsOfMistriaInstallerLib/sixlabors.lic
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-
-      - name: Download the checkers
-        uses: actions/download-artifact@v8
-        with:
-          pattern: checker-*
-          path: tools/checker/staged
-      - name: Lay the checkers out per RID
+      - name: Add the native checker target
+        shell: bash
+        run: rustup target add ${{ matrix.target }}
+      - name: Build the native checker
+        shell: bash
+        run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check --bin momi-gml-probe
+      - name: Stage the native checker
+        shell: bash
         run: |
-          for arch in win-x64 linux-x64 osx-x64; do
-            mkdir -p tools/checker/dist/$arch
-            cp tools/checker/staged/checker-$arch/momi-gml-check* tools/checker/dist/$arch/
-          done
-          ls -lR tools/checker/dist
-
+          mkdir -p tools/checker/dist/${{ matrix.rid }}
+          cp tools/checker/target/${{ matrix.target }}/release/momi-gml-check${{ matrix.suffix }} tools/checker/dist/${{ matrix.rid }}/
+          cp tools/checker/target/${{ matrix.target }}/release/momi-gml-probe${{ matrix.suffix }} tools/checker/dist/${{ matrix.rid }}/
       - name: Restore
         run: dotnet restore
       - name: Build
         run: dotnet build
-      - name: Test
+      - name: Test with the matching native checker
         run: dotnet test
-
-      - name: Get release version
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Directory.Build.props | head -n 1)
-          if [ -z "$VERSION" ]; then
-            echo "::error::Could not read the release version from Directory.Build.props."
-            exit 1
-          fi
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Verify tag and built version agree
+        env:
+          MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/${{ matrix.rid }}/momi-gml-check${{ matrix.suffix }}
+          MOMI_GML_PROBE: ${{ github.workspace }}/tools/checker/dist/${{ matrix.rid }}/momi-gml-probe${{ matrix.suffix }}
+      - name: Read and verify the release version
+        id: version
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          if [ "$RELEASE_TAG" != "v$APP_VERSION" ]; then
-            echo "::error::Release tag $RELEASE_TAG does not match Directory.Build.props version $APP_VERSION."
-            exit 1
-          fi
-
+          VERSION=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Directory.Build.props | head -n 1)
+          test -n "$VERSION"
+          test "$RELEASE_TAG" = "v$VERSION"
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Compile the ${{ matrix.platform }} package
+        run: dotnet publish ModsOfMistriaGUI -c Release -r ${{ matrix.rid }} -p:AimDistribution=Nexus -p:PublishSingleFile=true -p:SelfContained=true -p:PublishReadyToRun=true -p:IncludeAllContentForSelfExtract=true -o Release/${{ matrix.artifact }}
+      - name: Zip the Windows package
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: Compress-Archive -Path 'Release/${{ matrix.artifact }}/*' -DestinationPath 'Release/AIM-${{ steps.version.outputs.value }}-${{ matrix.artifact }}.zip' -CompressionLevel Optimal
+      - name: Zip the non-Windows package
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: (cd Release/${{ matrix.artifact }} && zip -r "../AIM-${{ steps.version.outputs.value }}-${{ matrix.artifact }}.zip" .)
+      - name: Store the package as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexus-test-package-${{ steps.version.outputs.value }}-${{ matrix.artifact }}
+          path: Release/AIM-${{ steps.version.outputs.value }}-${{ matrix.artifact }}.zip
+          if-no-files-found: error
       - name: Load Nexus changelog
+        if: inputs.upload_to_nexus == true
         shell: bash
         run: |
           {
@@ -156,95 +140,58 @@ jobs:
             cat docs/NEXUS_CHANGELOG.txt
             echo 'AIM_NEXUS_CHANGELOG'
           } >> "$GITHUB_ENV"
-
       - name: Resolve Nexus API mod ID
+        if: inputs.upload_to_nexus == true
         shell: bash
         env:
           NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
-          NEXUS_MOD_PAGE_ID: "949"
         run: |
-          if [ -z "$NEXUS_API_KEY" ]; then
-            echo "::error::NEXUS_API_KEY secret is required to resolve the AIM Nexus mod ID."
-            exit 1
-          fi
-
+          set -euo pipefail
+          test -n "$NEXUS_API_KEY"
           NEXUS_MOD_ID=$(curl --fail --silent --show-error --retry 3 \
             -H "apikey: $NEXUS_API_KEY" \
             -H "Content-Type: application/json" \
             -H "User-Agent: Nexus-Mods/upload-action" \
             -H "accept: application/json" \
-            "https://api.nexusmods.com/v3/games/fieldsofmistria/mods/$NEXUS_MOD_PAGE_ID" \
-            | jq -r '.data.id // empty')
-
-          if ! [[ "$NEXUS_MOD_ID" =~ ^[0-9]+$ ]]; then
-            echo "::error::Nexus API did not return a numeric mod ID for AIM page $NEXUS_MOD_PAGE_ID."
-            exit 1
-          fi
-
+            "https://api.nexusmods.com/v3/games/fieldsofmistria/mods/949" | jq -r '.data.id // empty')
+          [[ "$NEXUS_MOD_ID" =~ ^[0-9]+$ ]]
           echo "NEXUS_MOD_ID=$NEXUS_MOD_ID" >> "$GITHUB_ENV"
-        
-      - name: Compile Windows package
-        run: dotnet publish ModsOfMistriaGUI -c Release -r win-x64 -p:AimDistribution=Nexus -p:PublishSingleFile=true -p:SelfContained=true -p:PublishReadyToRun=true -p:IncludeAllContentForSelfExtract=true -o Release/windows
-      - name: Zip Windows package
-        run: (cd Release/windows && zip -r "../AIM-${{ env.APP_VERSION }}-windows.zip" .)
-
-      - name: Compile Linux package
-        run: dotnet publish ModsOfMistriaGUI -c Release -r linux-x64 -p:AimDistribution=Nexus -p:PublishSingleFile=true -p:SelfContained=true -p:PublishReadyToRun=true -p:IncludeAllContentForSelfExtract=true -o Release/linux
-      - name: Zip Linux package
-        run: (cd Release/linux && zip -r "../AIM-${{ env.APP_VERSION }}-linux.zip" .)
-
-      - name: Compile macOS package
-        run: dotnet publish ModsOfMistriaGUI -c Release -r osx-x64 -p:AimDistribution=Nexus -p:PublishSingleFile=true -p:SelfContained=true -p:PublishReadyToRun=true -p:IncludeAllContentForSelfExtract=true -o Release/macos
-      - name: Zip macOS package
-        run: (cd Release/macos && zip -r "../AIM-${{ env.APP_VERSION }}-macos.zip" .)
-
-      - name: Upload test artifacts to GitHub Actions only
-        uses: actions/upload-artifact@v7
-        with:
-          name: nexus-test-package-${{ env.APP_VERSION }}
-          path: Release/AIM-*.zip
-          if-no-files-found: error
-
-      # Nexus upload is deliberately disabled unless both switches are enabled.
-      # Keep NEXUS_UPLOAD_ENABLED unset/false while a release is under review.
       - name: Upload Windows package to Nexus
-        if: ${{ inputs.upload_to_nexus == true && inputs.upload_windows == true && vars.NEXUS_UPLOAD_ENABLED == 'true' }}
+        if: inputs.upload_to_nexus == true && matrix.platform == 'windows' && vars.NEXUS_UPLOAD_ENABLED == 'true'
         uses: Nexus-Mods/upload-action@c96019556046053aa26044b44396cd38929daf23
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ secrets.NEXUS_FILE_ID_WINDOWS }}
-          filename: Release/AIM-${{ env.APP_VERSION }}-windows.zip
-          version: ${{ env.APP_VERSION }}
+          filename: Release/AIM-${{ steps.version.outputs.value }}-windows.zip
+          version: ${{ steps.version.outputs.value }}
           display_name: "AIM Windows"
           description: "Self-contained AIM package for Windows."
           mod_id: ${{ env.NEXUS_MOD_ID }}
           changelog: ${{ env.NEXUS_CHANGELOG }}
           archive_existing_version: true
           update_mod_version: true
-
       - name: Upload Linux / SteamOS package to Nexus
-        if: ${{ inputs.upload_to_nexus == true && inputs.upload_linux == true && vars.NEXUS_UPLOAD_ENABLED == 'true' }}
+        if: inputs.upload_to_nexus == true && matrix.platform == 'linux' && vars.NEXUS_UPLOAD_ENABLED == 'true'
         uses: Nexus-Mods/upload-action@c96019556046053aa26044b44396cd38929daf23
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ secrets.NEXUS_FILE_ID_LINUX }}
-          filename: Release/AIM-${{ env.APP_VERSION }}-linux.zip
-          version: ${{ env.APP_VERSION }}
+          filename: Release/AIM-${{ steps.version.outputs.value }}-linux.zip
+          version: ${{ steps.version.outputs.value }}
           display_name: "AIM Linux and SteamOS"
           description: "Self-contained AIM package for Linux and SteamOS."
           mod_id: ${{ env.NEXUS_MOD_ID }}
           changelog: ${{ env.NEXUS_CHANGELOG }}
           archive_existing_version: true
           update_mod_version: true
-
       - name: Upload macOS package to Nexus
-        if: ${{ inputs.upload_to_nexus == true && inputs.upload_macos == true && vars.NEXUS_UPLOAD_ENABLED == 'true' }}
+        if: inputs.upload_to_nexus == true && matrix.platform == 'macos' && vars.NEXUS_UPLOAD_ENABLED == 'true'
         uses: Nexus-Mods/upload-action@c96019556046053aa26044b44396cd38929daf23
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ secrets.NEXUS_FILE_ID_MACOS }}
-          filename: Release/AIM-${{ env.APP_VERSION }}-macos.zip
-          version: ${{ env.APP_VERSION }}
+          filename: Release/AIM-${{ steps.version.outputs.value }}-macos.zip
+          version: ${{ steps.version.outputs.value }}
           display_name: "AIM macOS"
           description: "Self-contained AIM package for macOS."
           mod_id: ${{ env.NEXUS_MOD_ID }}

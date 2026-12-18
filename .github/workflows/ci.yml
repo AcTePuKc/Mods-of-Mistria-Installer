@@ -4,6 +4,9 @@ on:
   # Feature branches are checked by their pull request. Limit push builds to
   # the two protected integration branches so GitHub does not run the same
   # three platform jobs twice for every PR.
+  # macOS remains a native validation lane. Repository rules require the
+  # Windows, Linux and dependency-audit checks for merges so an unavailable
+  # GitHub-hosted macOS runner cannot block a validated Windows/Linux fix.
   push:
     branches: [main, develop]
   pull_request:
