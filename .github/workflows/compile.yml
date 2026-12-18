@@ -9,50 +9,16 @@ on:
         description: "Existing release tag in this repository"
         required: true
         type: string
+      publish_assets:
+        description: "Upload compiled assets to the selected GitHub release"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: write
 
 jobs:
-  # The GML checker is native, so it builds on a runner matching its target
-  # rather than riding the .NET publish's cross-compile. Only momi-gml-check is
-  # built and uploaded here: momi-gml-probe executes GML and never ships.
-  checker:
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: win-x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-          - arch: win-x86
-            os: windows-latest
-            target: i686-pc-windows-msvc
-          - arch: linux-x64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - arch: osx-x64
-            os: macos-latest
-            target: x86_64-apple-darwin
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
-      - name: Add the Rust target
-        run: rustup target add ${{ matrix.target }}
-      - name: Build momi-gml-check
-        run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check
-      - name: Upload the ${{ matrix.arch }} checker
-        uses: actions/upload-artifact@v7
-        with:
-          name: checker-${{ matrix.arch }}
-          path: tools/checker/target/${{ matrix.target }}/release/momi-gml-check*
-          if-no-files-found: error
-
   validate-release:
     runs-on: ubuntu-latest
     steps:
@@ -66,24 +32,109 @@ jobs:
         run: |
           set -euo pipefail
           APP_VERSION=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Directory.Build.props | head -n 1)
-          EXPECTED_TAG="v$APP_VERSION"
-          if [ "$RELEASE_TAG" != "$EXPECTED_TAG" ]; then
-            echo "::error::Release tag $RELEASE_TAG does not match Directory.Build.props version $APP_VERSION (expected $EXPECTED_TAG)."
-            exit 1
-          fi
-          echo "Release tag and built version agree: $RELEASE_TAG"
+          test "$RELEASE_TAG" = "v$APP_VERSION"
 
-  compile:
-    needs: [checker, validate-release]
+  checker-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: win-x64
+            target: x86_64-pc-windows-msvc
+          - arch: win-x86
+            target: i686-pc-windows-msvc
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --target ${{ matrix.target }} --bin momi-gml-check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checker-${{ matrix.arch }}
+          path: tools/checker/target/${{ matrix.target }}/release/momi-gml-check.exe
+          if-no-files-found: error
 
+  checker-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --bin momi-gml-check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checker-linux-x64
+          path: tools/checker/target/release/momi-gml-check
+          if-no-files-found: error
+
+  checker-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - run: rustup target add x86_64-apple-darwin
+      - run: cargo build --release --manifest-path tools/checker/Cargo.toml --target x86_64-apple-darwin --bin momi-gml-check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checker-osx-x64
+          path: tools/checker/target/x86_64-apple-darwin/release/momi-gml-check
+          if-no-files-found: error
+
+  compile-windows:
+    needs: [validate-release, checker-windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: ModsOfMistriaCommandLine
+            arch: win-x64
+          - project: ModsOfMistriaGUI
+            arch: win-x64
+          - project: ModsOfMistriaCommandLine
+            arch: win-x86
+          - project: ModsOfMistriaGUI
+            arch: win-x86
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          submodules: true
+      - name: Configure ImageSharp license
+        shell: bash
+        env:
+          SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
+        run: |
+          test -n "$SIXLABORS_LICENSE"
+          printf '%s' "$SIXLABORS_LICENSE" > ModsOfMistriaInstallerLib/sixlabors.lic
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: checker-${{ matrix.arch }}
+          path: tools/checker/dist/${{ matrix.arch }}
+      - run: dotnet restore
+      - run: dotnet build
+      - run: dotnet test
+        env:
+          MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/${{ matrix.arch }}/momi-gml-check.exe
+      - run: dotnet publish ${{ matrix.project }} -c Release -r ${{ matrix.arch }} -o Release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.project }}-${{ matrix.arch }}
+          path: Release/*
+          if-no-files-found: error
+
+  compile-linux:
+    needs: [validate-release, checker-linux]
     strategy:
       fail-fast: false
       matrix:
         project: [ModsOfMistriaCommandLine, ModsOfMistriaGUI]
-        arch: [linux-x64, win-x64, win-x86, osx-x64]
-        os: [windows]
-        configuration: [Release]
-
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -95,74 +146,125 @@ jobs:
         env:
           SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
         run: |
-          if [ -z "$SIXLABORS_LICENSE" ]; then
-            echo "::error::SIXLABORS_LICENSE secret is required for ImageSharp 4.x builds."
-            exit 1
-          fi
+          test -n "$SIXLABORS_LICENSE"
           printf '%s' "$SIXLABORS_LICENSE" > ModsOfMistriaInstallerLib/sixlabors.lic
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Download the ${{ matrix.arch }} checker
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
-          name: checker-${{ matrix.arch }}
-          path: tools/checker/dist/${{ matrix.arch }}
-      - name: Restore dependencies
-        run: dotnet restore
-      - name: Build
-        run: dotnet build
-      - name: Test
-        run: dotnet test
-      - name: Publish ${{ matrix.project }} ${{ matrix.arch }}
-        run: dotnet publish ${{ matrix.project }} -c ${{ matrix.configuration }} -r ${{ matrix.arch }} -o Release
-      # Matrix jobs run concurrently. Keep their outputs separate here; a
-      # single job below publishes them so duplicate release metadata can
-      # never race through `gh release upload --clobber`.
-      - name: Store ${{ matrix.project }} ${{ matrix.arch }} release files
-        uses: actions/upload-artifact@v7
+          name: checker-linux-x64
+          path: tools/checker/dist/linux-x64
+      - run: dotnet restore
+      - run: dotnet build
+      - run: dotnet test
+        env:
+          MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/linux-x64/momi-gml-check
+      - run: dotnet publish ${{ matrix.project }} -c Release -r linux-x64 -o Release
+      - uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.project }}-${{ matrix.arch }}
+          name: release-${{ matrix.project }}-linux-x64
           path: Release/*
           if-no-files-found: error
 
-  publish-release:
-    needs: compile
-    runs-on: ubuntu-latest
+  compile-macos:
+    needs: [validate-release, checker-macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [ModsOfMistriaCommandLine, ModsOfMistriaGUI]
+    runs-on: macos-latest
     steps:
-      - name: Collect compiled release files
-        uses: actions/download-artifact@v8
+      - uses: actions/checkout@v7
         with:
-          pattern: release-*
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          submodules: true
+      - name: Configure ImageSharp license
+        shell: bash
+        env:
+          SIXLABORS_LICENSE: ${{ secrets.SIXLABORS_LICENSE }}
+        run: |
+          test -n "$SIXLABORS_LICENSE"
+          printf '%s' "$SIXLABORS_LICENSE" > ModsOfMistriaInstallerLib/sixlabors.lic
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: checker-osx-x64
+          path: tools/checker/dist/osx-x64
+      - run: dotnet restore
+      - run: dotnet build
+      - run: dotnet test
+        env:
+          MOMI_GML_CHECKER: ${{ github.workspace }}/tools/checker/dist/osx-x64/momi-gml-check
+      - run: dotnet publish ${{ matrix.project }} -c Release -r osx-x64 -o Release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.project }}-osx-x64
+          path: Release/*
+          if-no-files-found: error
+
+  publish-windows-and-linux:
+    if: github.event_name == 'release' || inputs.publish_assets == true
+    needs: [compile-windows, compile-linux]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.repository }}-${{ github.event.release.tag_name || inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*-{win,linux}-*
           path: release-artifacts
-          merge-multiple: false
-      - name: Upload release files
+      - name: Upload Windows and Linux assets without replacement
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        shell: bash
         run: |
           set -euo pipefail
           mkdir Release
-
-          mapfile -t asset_paths < <(find release-artifacts -type f -printf '%p\n' | sort)
-          if [ "${#asset_paths[@]}" -eq 0 ]; then
-            echo "::error::No compiled release files were downloaded."
-            exit 1
-          fi
-
-          mapfile -t duplicate_names < <(printf '%s\n' "${asset_paths[@]##*/}" | sort | uniq -d)
-          if [ "${#duplicate_names[@]}" -ne 0 ]; then
-            printf '::error::Duplicate release asset names detected:\n%s\n' "${duplicate_names[*]}"
-            exit 1
-          fi
-
-          for asset_path in "${asset_paths[@]}"; do
-            cp "$asset_path" "Release/${asset_path##*/}"
+          mapfile -t assets < <(find release-artifacts -type f -printf '%p\n' | sort)
+          test "${#assets[@]}" -gt 0
+          mapfile -t duplicate_names < <(printf '%s\n' "${assets[@]##*/}" | sort | uniq -d)
+          test "${#duplicate_names[@]}" -eq 0
+          mapfile -t existing < <(gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')
+          for asset in "${assets[@]}"; do
+            name=${asset##*/}
+            ! printf '%s\n' "${existing[@]}" | grep -Fxq "$name" || { echo "::error::Refusing to replace $name"; exit 1; }
+            cp "$asset" "Release/$name"
           done
+          gh release upload "$RELEASE_TAG" Release/* --repo "${{ github.repository }}"
 
-          ls -l Release
-          gh release upload "$RELEASE_TAG" Release/* \
-            --repo "${{ github.repository }}" \
-            --clobber
+  publish-macos:
+    if: github.event_name == 'release' || inputs.publish_assets == true
+    needs: compile-macos
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-assets-${{ github.repository }}-${{ github.event.release.tag_name || inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*-osx-*
+          path: release-artifacts
+      - name: Upload macOS assets without replacement
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir Release
+          mapfile -t assets < <(find release-artifacts -type f -printf '%p\n' | sort)
+          test "${#assets[@]}" -gt 0
+          mapfile -t duplicate_names < <(printf '%s\n' "${assets[@]##*/}" | sort | uniq -d)
+          test "${#duplicate_names[@]}" -eq 0
+          mapfile -t existing < <(gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')
+          for asset in "${assets[@]}"; do
+            name=${asset##*/}
+            ! printf '%s\n' "${existing[@]}" | grep -Fxq "$name" || { echo "::error::Refusing to replace $name"; exit 1; }
+            cp "$asset" "Release/$name"
+          done
+          gh release upload "$RELEASE_TAG" Release/* --repo "${{ github.repository }}"
